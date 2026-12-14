@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>테마 순환매 히트맵</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --reignite: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 84px;
+    }
+
+    /* 상단 헤더 */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+    }
+
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .sync-badge {
+      font-size: 0.75rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .sync-badge.ok {
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .sync-badge.err {
+      background: rgba(239, 68, 68, 0.14);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      border-color: #475569;
+      background: #283548;
+    }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: #0369a1;
+    }
+
+    button.danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.3);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 요약 및 필터 안내 바 */
+    .info-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot-on {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      background: #38bdf8;
+      display: inline-block;
+    }
+
+    .dot-off {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      display: inline-block;
+    }
+
+    /* 히트맵 컨테이너 */
+    .heatmap-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .heatmap-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table.heatmap-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 540px;
+    }
+
+    .heatmap-table th,
+    .heatmap-table td {
+      border-bottom: 1px solid rgba(38, 50, 68, 0.65);
+      border-right: 1px solid rgba(38, 50, 68, 0.45);
+      text-align: center;
+      padding: 8px 6px;
+    }
+
+    .heatmap-table th.sticky-col,
+    .heatmap-table td.sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      background: var(--surface);
+      text-align: left;
+      padding: 10px 12px;
+      min-width: 138px;
+      max-width: 165px;
+      border-right: 1px solid var(--border);
+    }
+
+    .heatmap-table th.sticky-col {
+      z-index: 15;
+      background: #151e31;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .date-th {
+      background: #151e31;
+      cursor: pointer;
+      min-width: 54px;
+      transition: background 0.15s;
+    }
+
+    .date-th:hover {
+      background: #1e293b;
+    }
+
+    .date-th.selected {
+      background: rgba(56, 189, 248, 0.16);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .date-mmdd {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .date-dow {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .theme-row {
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+    }
+
+    .theme-row.dimmed {
+      opacity: 0.3;
+    }
+
+    .theme-row.highlighted td.sticky-col {
+      background: #1a263d;
+    }
+
+    .theme-label-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .theme-name-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow: hidden;
+    }
+
+    .theme-color-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .theme-name {
+      font-size: 0.84rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reignite-pill {
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .cell-btn {
+      width: 34px;
+      height: 28px;
+      border-radius: 7px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      background: rgba(30, 41, 59, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      position: relative;
+    }
+
+    .cell-btn:hover {
+      transform: scale(1.08);
+    }
+
+    .cell-btn.active {
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .cell-btn.selected-col {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .cell-reignite-mark {
+      font-size: 0.72rem;
+      line-height: 1;
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+    }
+
+    /* 테마 통계 배너 (테마 클릭 시) */
+    .theme-stats-banner {
+      display: none;
+      background: #162033;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 12px 15px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .theme-stats-banner.visible {
+      display: flex;
+    }
+
+    /* 선택 날짜 상세 패널 */
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .detail-date-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .active-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .theme-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .detail-meta {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 0.86rem;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .meta-label {
+      color: var(--text-muted);
+      min-width: 56px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* 플로팅 기록 버튼 */
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: 20px;
+      z-index: 40;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 20px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(2, 132, 199, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fab:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="date"],
+    input[type="text"],
+    textarea {
+      width: 100%;
+      background: #0b1120;
+      border: 1px solid #334155;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .chip-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .theme-chip {
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .theme-chip.selected {
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .inline-add {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .theme-manage-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="title-area">
+        <h1>📊 테마 순환매 히트맵</h1>
+        <span id="syncStatus" class="sync-badge">🟡 연결 중...</span>
+      </div>
+      <div class="header-actions">
+        <button id="openThemesBtn" type="button">테마 관리</button>
+        <button id="loadSampleBtn" type="button">예시 채우기</button>
+        <button id="clearAllBtn" class="danger" type="button">초기화</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="info-bar">
+      <div class="legend">
+        <span class="legend-item"><span class="dot-on"></span> 주도 테마</span>
+        <span class="legend-item"><span class="dot-off"></span> 휴식/대기</span>
+        <span class="legend-item">⚡ 3일 이상 휴식 후 재점화</span>
+      </div>
+      <div>테마명 클릭: 흐름 집중 보기 · 날짜/칸 클릭: 상세 복기</div>
+    </div>
+
+    <div id="themeStatsBanner" class="theme-stats-banner">
+      <div id="themeStatsText" style="font-size: 0.86rem;"></div>
+      <button id="clearFilterBtn" type="button">전체 테마 보기</button>
+    </div>
+
+    <section class="heatmap-card">
+      <div class="heatmap-scroll" id="heatmapScroll">
+        <div id="heatmapContainer" class="empty-state">데이터를 불러오는 중입니다...</div>
+      </div>
+    </section>
+
+    <section class="detail-card" id="detailCard">
+      <div class="empty-state">날짜를 선택하면 해당일의 주도 테마와 대장주 메모가 표시됩니다.</div>
+    </section>
+  </main>
+
+  <button class="fab" id="openRecordBtn" type="button">+ 테마 기록</button>
+
+  <!-- 기록 추가/수정 모달 -->
+  <div class="modal-backdrop" id="recordModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="recordModalTitle">날짜별 주도 테마 기록</h2>
+        <button type="button" id="closeRecordModal">닫기</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="recordDate">거래일</label>
+        <input type="date" id="recordDate" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">주도 테마 선택 (원터치 다중 선택)</label>
+        <div class="chip-grid" id="modalThemeChips"></div>
+        <div class="inline-add">
+          <input type="text" id="quickNewThemeInput" placeholder="새 테마 이름 직접 추가 (예: 유리기판)" />
+          <button type="button" id="quickAddThemeBtn">+ 추가</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="recordLeaders">대장주 / 특징주</label>
+        <input type="text" id="recordLeaders" placeholder="예: SK하이닉스, 한미반도체, 이수페타시스" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="recordNote">재료 및 수급 메모</label>
+        <textarea id="recordNote" rows="3" placeholder="예: AI 서버 투자 확대 뉴스에 HBM 밸류체인 강세"></textarea>
+      </div>
+
+      <div style="display: flex; gap: 8px; justify-content: flex-end;">
+        <button type="button" id="cancelRecordBtn">취소</button>
+        <button type="button" class="primary" id="saveRecordBtn">저장 및 동기화</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 테마 관리 모달 -->
+  <div class="modal-backdrop" id="themesModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">테마 목록 관리</h2>
+        <button type="button" id="closeThemesModal">닫기</button>
+      </div>
+      <div class="form-group">
+        <div class="inline-add">
+          <input type="text" id="manageNewThemeInput" placeholder="추가할 테마명 입력" />
+          <button type="button" class="primary" id="manageAddThemeBtn">추가</button>
+        </div>
+      </div>
+      <div id="manageThemesList"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+    import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDBnktHZmjpaHGqJ-qEriSE2pgoqMdQIEk",
+      authDomain: "stock-theme-map.firebaseapp.com",
+      projectId: "stock-theme-map",
+      storageBucket: "stock-theme-map.firebasestorage.app",
+      messagingSenderId: "189385698246",
+      appId: "1:189385698246:web:eeb5ad426aa7e4c150e0c7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const docRef = doc(db, "apps", "stock_theme_heatmap");
+
+    const PALETTE = [
+      "#0ea5e9", "#f59e0b", "#10b981", "#ef4444",
+      "#8b5cf6", "#ec4899", "#06b6d4", "#f97316",
+      "#6366f1", "#14b8a6", "#84cc16", "#e11d48"
+    ];
+
+    const DEFAULT_THEMES = [
+      { id: "t_semi", name: "반도체/HBM", color: "#0ea5e9" },
+      { id: "t_power", name: "전력/변압기", color: "#f59e0b" },
+      { id: "t_bio", name: "바이오/비만", color: "#10b981" },
+      { id: "t_defense", name: "방산/우주", color: "#ef4444" },
+      { id: "t_robot", name: "로봇/AI", color: "#8b5cf6" },
+      { id: "t_battery", name: "2차전지/리튬", color: "#ec4899" },
+      { id: "t_ship", name: "조선/해운", color: "#06b6d4" },
+      { id: "t_nuclear", name: "원전/SMR", color: "#f97316" }
+    ];
+
+    function buildSampleRecords() {
+      return {
+        "2026-11-27": { themes: ["t_semi"], leaders: "SK하이닉스, 한미반도체", note: "차세대 HBM 공급 확대 기대감으로 반도체 수급 집중" },
+        "2026-11-30": { themes: ["t_semi", "t_power"], leaders: "이수페타시스, HD현대일렉트릭", note: "AI 데이터센터 전력망 병목 부각되며 변압기로 확산" },
+        "2026-12-01": { themes: ["t_power"], leaders: "제룡전기, 효성중공업", note: "북미 초고압 변압기 수주 잔고 신고가" },
+        "2026-12-02": { themes: ["t_bio"], leaders: "알테오젠, 펩트론", note: "반도체·전력 쉬어가는 사이 바이오 기술이전 모멘텀 부각" },
+        "2026-12-03": { themes: ["t_bio", "t_defense"], leaders: "리가켐바이오, 한화에어로스페이스", note: "지정학 리스크 및 수출 계약 소식에 방산 동반 강세" },
+        "2026-12-04": { themes: ["t_defense", "t_ship"], leaders: "현대로템, HD한국조선해양", note: "방산·조선 중후장대 섹터 순환매 유입" },
+        "2026-12-07": { themes: ["t_robot"], leaders: "레인보우로보틱스, 두산로보틱스", note: "휴머노이드 양산 일정 발표에 로봇주 급등" },
+        "2026-12-08": { themes: ["t_robot", "t_nuclear"], leaders: "유일로보틱스, 두산에너빌리티", note: "AI 전력원 SMR 이슈와 로봇 테마 동반 강세" },
+        "2026-12-09": { themes: ["t_semi"], leaders: "SK하이닉스, 테크윙", note: "6거래일 휴식 후 반도체/HBM 재점화 수급 유입" }
+      };
+    }
+
+    let state = {
+      themes: [...DEFAULT_THEMES],
+      records: {}
+    };
+
+    let selectedDate = null;
+    let focusedThemeId = null;
+    let modalSelectedThemes = new Set();
+
+    const syncStatusEl = document.getElementById("syncStatus");
+
+    function setSyncStatus(type, text) {
+      syncStatusEl.className = "sync-badge " + type;
+      syncStatusEl.textContent = text;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """);
+    }
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateHeader(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dows = ["일", "월", "화", "수", "목", "금", "토"];
+      return {
+        mmdd: `${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}`,
+        dow: dows[dt.getDay()]
+      };
+    }
+
+    async function saveToCloud() {
+      setSyncStatus("", "🟡 저장 중...");
+      try {
+        await setDoc(docRef, {
+          themes: state.themes,
+          records: state.records,
+          updatedAt: Date.now()
+        });
+        setSyncStatus("ok", "🟢 실시간 동기화");
+      } catch (err) {
+        console.error(err);
+        setSyncStatus("err", "🔴 저장 실패 (DB 규칙 확인)");
+        alert("저장에 실패했습니다. Firebase Firestore 데이터베이스 생성 및 규칙 게시 여부를 확인해 주세요.");
+      }
+    }
+
+    // 실시간 구독
+    onSnapshot(docRef, async (snap) => {
+      setSyncStatus("ok", "🟢 실시간 동기화");
+      if (!snap.exists()) {
+        state = {
+          themes: [...DEFAULT_THEMES],
+          records: buildSampleRecords()
+        };
+        await saveToCloud();
+        return;
+      }
+      const data = snap.data();
+      state.themes = Array.isArray(data.themes) && data.themes.length ? data.themes : [...DEFAULT_THEMES];
+      state.records = data.records || {};
+
+      const sortedDates = Object.keys(state.records).sort();
+      if (!selectedDate || !state.records[selectedDate]) {
+        selectedDate = sortedDates.length ? sortedDates[sortedDates.length - 1] : null;
+      }
+      renderAll();
+    }, (error) => {
+      console.error(error);
+      setSyncStatus("err", "🔴 DB 연결 필요");
+      document.getElementById("heatmapContainer").innerHTML = `
+        <div class="empty-state">
+          Firebase Firestore 데이터베이스 연결 대기 중입니다.<br/>
+          Firebase 콘솔에서 <b>Firestore Database 만들기</b>를 완료한 뒤 새로고침해 주세요.
+        </div>`;
+    });
+
+    function computeReignitions(sortedDates) {
+      // map: `${themeId}_${dateStr}` -> gapDays (if gap >= 3)
+      const map = {};
+      state.themes.forEach(theme => {
+        let lastActiveIdx = -1;
+        sortedDates.forEach((d, idx) => {
+          const active = (state.records[d]?.themes || []).includes(theme.id);
+          if (active) {
+            if (lastActiveIdx !== -1 && (idx - lastActiveIdx - 1) >= 3) {
+              map[`${theme.id}_${d}`] = idx - lastActiveIdx - 1;
+            }
+            lastActiveIdx = idx;
+          }
+        });
+      });
+      return map;
+    }
+
+    function renderAll() {
+      const sortedDates = Object.keys(state.records).sort();
+      const reigniteMap = computeReignitions(sortedDates);
+
+      renderThemeBanner(sortedDates);
+      renderHeatmap(sortedDates, reigniteMap);
+      renderDetail(sortedDates, reigniteMap);
+    }
+
+    function renderThemeBanner(sortedDates) {
+      const banner = document.getElementById("themeStatsBanner");
+      const textEl = document.getElementById("themeStatsText");
+      if (!focusedThemeId) {
+        banner.classList.remove("visible");
+        return;
+      }
+      const theme = state.themes.find(t => t.id === focusedThemeId);
+      if (!theme) {
+        focusedThemeId = null;
+        banner.classList.remove("visible");
+        return;
+      }
+      const activeIndices = [];
+      sortedDates.forEach((d, i) => {
+        if ((state.records[d]?.themes || []).includes(theme.id)) activeIndices.push(i);
+      });
+      const count = activeIndices.length;
+      const lastDate = count ? sortedDates[activeIndices[count - 1]] : "없음";
+      const restDays = count ? (sortedDates.length - 1 - activeIndices[count - 1]) : "-";
+
+      textEl.innerHTML = `
+        <strong style="color:${theme.color}">● ${escapeHtml(theme.name)}</strong> 집중 분석 —
+        총 <b>${count}회</b> 주도 · 최근 주도일: <b>${lastDate}</b> · 현재 휴식 경과: <b>${restDays}거래일</b>
+      `;
+      banner.classList.add("visible");
+    }
+
+    function renderHeatmap(sortedDates, reigniteMap) {
+      const container = document.getElementById("heatmapContainer");
+      if (sortedDates.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            아직 기록된 날짜가 없습니다.<br/>
+            우측 하단 <b>+ 테마 기록</b> 버튼을 눌러 첫 거래일을 기록해 보세요!
+          </div>`;
+        return;
+      }
+
+      let html = `<table class="heatmap-table"><thead><tr><th class="sticky-col">테마 \\ 거래일</th>`;
+      sortedDates.forEach(d => {
+        const { mmdd, dow } = formatDateHeader(d);
+        const sel = d === selectedDate ? "selected" : "";
+        html += `<th class="date-th ${sel}" data-date="${d}">
+          <span class="date-mmdd">${mmdd}</span>
+          <span class="date-dow">(${dow})</span>
+        </th>`;
+      });
+      html += `</tr></thead><tbody>`;
+
+      state.themes.forEach(theme => {
+        const dimmed = focusedThemeId && focusedThemeId !== theme.id ? "dimmed" : "";
+        const highlighted = focusedThemeId === theme.id ? "highlighted" : "";
+        const latestDate = sortedDates[sortedDates.length - 1];
+        const latestGap = reigniteMap[`${theme.id}_${latestDate}`];
+
+        html += `<tr class="theme-row ${dimmed} ${highlighted}" data-theme-id="${theme.id}">
+          <td class="sticky-col">
+            <div class="theme-label-wrap">
+              <div class="theme-name-group">
+                <span class="theme-color-dot" style="background:${theme.color}"></span>
+                <span class="theme-name">${escapeHtml(theme.name)}</span>
+              </div>
+              ${latestGap ? `<span class="reignite-pill">⚡${latestGap}일만</span>` : ""}
+            </div>
+          </td>`;
+
+        sortedDates.forEach(d => {
+          const isActive = (state.records[d]?.themes || []).includes(theme.id);
+          const gap = reigniteMap[`${theme.id}_${d}`];
+          const selCol = d === selectedDate ? "selected-col" : "";
+          const style = isActive
+            ? `background:${theme.color}; box-shadow: 0 0 12px ${theme.color}55;`
+            : "";
+
+          html += `<td>
+            <div class="cell-btn ${isActive ? "active" : ""} ${selCol}" data-date="${d}" style="${style}" title="${escapeHtml(theme.name)} (${d})">
+              ${gap ? `<span class="cell-reignite-mark">⚡</span>` : ""}
+            </div>
+          </td>`;
+        });
+
+        html += `</tr>`;
+      });
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+
+      // 이벤트 바인딩
+      container.querySelectorAll(".date-th, .cell-btn").forEach(el => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectedDate = el.dataset.date;
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll(".theme-row td.sticky-col").forEach(el => {
+        el.addEventListener("click", () => {
+          const tid = el.parentElement.dataset.themeId;
+          focusedThemeId = focusedThemeId === tid ? null : tid;
+          renderAll();
+        });
+      });
+
+      // 최신 날짜(오른쪽 끝)로 자동 스크롤
+      const scrollBox = document.getElementById("heatmapScroll");
+      scrollBox.scrollLeft = scrollBox.scrollWidth;
+    }
+
+    function renderDetail(sortedDates, reigniteMap) {
+      const card = document.getElementById("detailCard");
+      if (!selectedDate || !state.records[selectedDate]) {
+        card.innerHTML = `<div class="empty-state">상단 표에서 날짜를 누르면 상세 내용이 보입니다.</div>`;
+        return;
+      }
+
+      const rec = state.records[selectedDate];
+      const { dow } = formatDateHeader(selectedDate);
+      const badgesHtml = (rec.themes || []).map(tid => {
+        const t = state.themes.find(item => item.id === tid);
+        if (!t) return "";
+        const gap = reigniteMap[`${tid}_${selectedDate}`];
+        return `<span class="theme-badge" style="background:${t.color}">
+          ${escapeHtml(t.name)} ${gap ? `⚡${gap}일만에 재점화` : ""}
+        </span>`;
+      }).join("");
+
+      card.innerHTML = `
+        <div class="detail-header">
+          <div class="detail-date-title">📅 ${selectedDate} (${dow}) 시장 주도 테마</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="editSelectedDateBtn">수정</button>
+            <button type="button" class="danger" id="deleteSelectedDateBtn">삭제</button>
+          </div>
+        </div>
+        <div class="active-badges">
+          ${badgesHtml || `<span style="color:var(--text-muted); font-size:0.85rem;">선택된 테마 없음</span>`}
+        </div>
+        <div class="detail-meta">
+          <div class="meta-row">
+            <span class="meta-label">대장주</span>
+            <span>${rec.leaders ? escapeHtml(rec.leaders) : "<span style='color:#64748b'>기록 없음</span>"}</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">재료메모</span>
+            <span>${rec.note ? escapeHtml(rec.note) : "<span style='color:#64748b'>기록 없음</span>"}</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("editSelectedDateBtn").addEventListener("click", () => {
+        openRecordModal(selectedDate);
+      });
+
+      document.getElementById("deleteSelectedDateBtn").addEventListener("click", async () => {
+        if (!confirm(`${selectedDate} 기록을 삭제할까요?`)) return;
+        delete state.records[selectedDate];
+        const left = Object.keys(state.records).sort();
+        selectedDate = left.length ? left[left.length - 1] : null;
+        await saveToCloud();
+      });
+    }
+
+    // 기록 모달 열기
+    function openRecordModal(dateStr = null) {
+      const targetDate = dateStr || getTodayStr();
+      document.getElementById("recordDate").value = targetDate;
+      const existing = state.records[targetDate];
+
+      modalSelectedThemes = new Set(existing ? existing.themes : []);
+      document.getElementById("recordLeaders").value = existing ? (existing.leaders || "") : "";
+      document.getElementById("recordNote").value = existing ? (existing.note || "") : "";
+      document.getElementById("quickNewThemeInput").value = "";
+
+      renderModalChips();
+      document.getElementById("recordModal").classList.add("open");
+    }
+
+    function renderModalChips() {
+      const grid = document.getElementById("modalThemeChips");
+      grid.innerHTML = state.themes.map(t => {
+        const sel = modalSelectedThemes.has(t.id);
+        const style = sel ? `background:${t.color};` : "";
+        return `<div class="theme-chip ${sel ? "selected" : ""}" data-id="${t.id}" style="${style}">
+          <span style="width:8px; height:8px; border-radius:50%; background:${sel ? "#fff" : t.color};"></span>
+          ${escapeHtml(t.name)}
+        </div>`;
+      }).join("");
+
+      grid.querySelectorAll(".theme-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          const id = chip.dataset.id;
+          if (modalSelectedThemes.has(id)) modalSelectedThemes.delete(id);
+          else modalSelectedThemes.add(id);
+          renderModalChips();
+        });
+      });
+    }
+
+    function addNewTheme(name) {
+      const trimmed = name.trim();
+      if (!trimmed) return null;
+      const exists = state.themes.find(t => t.name === trimmed);
+      if (exists) return exists.id;
+      const color = PALETTE[state.themes.length % PALETTE.length];
+      const newTheme = { id: "t_" + Date.now(), name: trimmed, color };
+      state.themes.push(newTheme);
+      return newTheme.id;
+    }
+
+    // 이벤트 리스너 연결
+    document.getElementById("openRecordBtn").addEventListener("click", () => openRecordModal());
+    document.getElementById("closeRecordModal").addEventListener("click", () => document.getElementById("recordModal").classList.remove("open"));
+    document.getElementById("cancelRecordBtn").addEventListener("click", () => document.getElementById("recordModal").classList.remove("open"));
+
+    document.getElementById("recordDate").addEventListener("change", (e) => {
+      const existing = state.records[e.target.value];
+      modalSelectedThemes = new Set(existing ? existing.themes : []);
+      document.getElementById("recordLeaders").value = existing ? (existing.leaders || "") : "";
+      document.getElementById("recordNote").value = existing ? (existing.note || "") : "";
+      renderModalChips();
+    });
+
+    document.getElementById("quickAddThemeBtn").addEventListener("click", () => {
+      const input = document.getElementById("quickNewThemeInput");
+      const newId = addNewTheme(input.value);
+      if (newId) {
+        modalSelectedThemes.add(newId);
+        input.value = "";
+        renderModalChips();
+      }
+    });
+
+    document.getElementById("saveRecordBtn").addEventListener("click", async () => {
+      const dateVal = document.getElementById("recordDate").value;
+      if (!dateVal) {
+        alert("날짜를 선택해 주세요.");
+        return;
+      }
+      if (modalSelectedThemes.size === 0) {
+        alert("최소 1개 이상의 주도 테마를 선택해 주세요.");
+        return;
+      }
+      state.records[dateVal] = {
+        themes: Array.from(modalSelectedThemes),
+        leaders: document.getElementById("recordLeaders").value.trim(),
+        note: document.getElementById("recordNote").value.trim()
+      };
+      selectedDate = dateVal;
+      document.getElementById("recordModal").classList.remove("open");
+      await saveToCloud();
+    });
+
+    // 테마 관리 모달
+    function renderManageThemesList() {
+      const list = document.getElementById("manageThemesList");
+      list.innerHTML = state.themes.map(t => `
+        <div class="theme-manage-item">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="width:11px; height:11px; border-radius:50%; background:${t.color};"></span>
+            <span style="font-weight:600; font-size:0.9rem;">${escapeHtml(t.name)}</span>
+          </div>
+          <button type="button" class="danger" data-del-id="${t.id}">삭제</button>
+        </div>
+      `).join("");
+
+      list.querySelectorAll("button[data-del-id]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (state.themes.length <= 1) {
+            alert("최소 1개의 테마는 남아있어야 합니다.");
+            return;
+          }
+          const delId = btn.dataset.delId;
+          state.themes = state.themes.filter(t => t.id !== delId);
+          Object.keys(state.records).forEach(d => {
+            state.records[d].themes = (state.records[d].themes || []).filter(id => id !== delId);
+          });
+          if (focusedThemeId === delId) focusedThemeId = null;
+          renderManageThemesList();
+          await saveToCloud();
+        });
+      });
+    }
+
+    document.getElementById("openThemesBtn").addEventListener("click", () => {
+      renderManageThemesList();
+      document.getElementById("themesModal").classList.add("open");
+    });
+
+    document.getElementById("closeThemesModal").addEventListener("click", () => {
+      document.getElementById("themesModal").classList.remove("open");
+    });
+
+    document.getElementById("manageAddThemeBtn").addEventListener("click", async () => {
+      const input = document.getElementById("manageNewThemeInput");
+      if (addNewTheme(input.value)) {
+        input.value = "";
+        renderManageThemesList();
+        await saveToCloud();
+      }
+    });
+
+    document.getElementById("clearFilterBtn").addEventListener("click", () => {
+      focusedThemeId = null;
+      renderAll();
+    });
+
+    document.getElementById("loadSampleBtn").addEventListener("click", async () => {
+      if (!confirm("순환매 예시 데이터를 불러올까요? (기존 동일 날짜 기록은 덮어씁니다)")) return;
+      state.themes = [...DEFAULT_THEMES];
+      state.records = { ...state.records, ...buildSampleRecords() };
+      selectedDate = "2026-12-09";
+      await saveToCloud();
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", async () => {
+      if (!confirm("기록된 모든 날짜 데이터를 지우고 빈 상태로 시작할까요?")) return;
+      state.records = {};
+      selectedDate = null;
+      await saveToCloud();
+    });
+  </script>
+</body>
+</html>
