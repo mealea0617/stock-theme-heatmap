@@ -856,7 +856,6 @@
         const res = await fetch(DOC_URL, { cache: "no-store" });
 
         if (res.status === 404) {
-          // 클라우드에 아직 문서가 없으면 초기 데이터를 업로드해 생성
           await saveToCloud();
           return;
         }
@@ -1244,11 +1243,9 @@
       await saveToCloud();
     });
 
-    // 즉시 화면 렌더링 후 클라우드 동기화 시작
     renderAll();
     syncFromCloud(true);
 
-    // 5초 간격 및 화면 전환 시 자동 동기화
     setInterval(() => {
       if (document.visibilityState === "visible") syncFromCloud(false);
     }, 5000);
