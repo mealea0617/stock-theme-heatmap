@@ -322,6 +322,7 @@
       min-width: 56px;
       font-weight: 600;
     }
+    .muted-txt { color: #64748b; }
     .fab {
       position: fixed;
       right: 18px;
@@ -525,27 +526,27 @@
       var b = document.getElementById("alertBanner");
       if (b) {
         b.classList.add("visible");
-        b.innerHTML = "스크립트 오류 (줄 " + line + "): " + msg;
+        b.textContent = "오류 (줄 " + line + "): " + msg;
       }
     };
   </script>
 
   <script>
-    const K1 = "AIzaSy";
-    const K2 = "DBnktHZmjpaHGqJ-qEriSE2pgoqMdQIEk";
-    const API_KEY = K1 + K2;
-    const PROJECT_ID = "stock-theme-map";
-    const BASE = "https://firestore.googleapis.com/v1/projects/";
-    const PATH = "/databases/(default)/documents/apps/stock_theme_heatmap?key=";
-    const DOC_URL = BASE + PROJECT_ID + PATH + API_KEY;
-    const CACHE_KEY = "stock_theme_heatmap_v4";
+    var K1 = "AIzaSy";
+    var K2 = "DBnktHZmjpaHGqJ-qEriSE2pgoqMdQIEk";
+    var API_KEY = K1 + K2;
+    var PROJECT_ID = "stock-theme-map";
+    var BASE = "https://firestore.googleapis.com/v1/projects/";
+    var PATH = "/databases/(default)/documents/apps/stock_theme_heatmap?key=";
+    var DOC_URL = BASE + PROJECT_ID + PATH + API_KEY;
+    var CACHE_KEY = "stock_theme_heatmap_v6";
 
-    const PALETTE = [
+    var PALETTE = [
       "#0ea5e9", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6",
       "#ec4899", "#06b6d4", "#f97316", "#6366f1", "#14b8a6"
     ];
 
-    const DEFAULT_THEMES = [
+    var DEFAULT_THEMES = [
       { id: "t_semi", name: "반도체/HBM", color: "#0ea5e9" },
       { id: "t_power", name: "전력/변압기", color: "#f59e0b" },
       { id: "t_bio", name: "바이오/비만", color: "#10b981" },
@@ -606,11 +607,34 @@
       };
     }
 
+    function h(tag, attrs, children) {
+      var el = document.createElement(tag);
+      if (attrs) {
+        Object.keys(attrs).forEach(function(k) {
+          if (k === "className") el.className = attrs[k];
+          else if (k === "text") el.textContent = attrs[k];
+          else if (k === "onClick") el.addEventListener("click", attrs[k]);
+          else if (k === "style") el.setAttribute("style", attrs[k]);
+          else el.setAttribute(k, attrs[k]);
+        });
+      }
+      if (children) {
+        children.forEach(function(c) {
+          if (typeof c === "string") {
+            el.appendChild(document.createTextNode(c));
+          } else if (c) {
+            el.appendChild(c);
+          }
+        });
+      }
+      return el;
+    }
+
     function loadCache() {
       try {
-        const raw = localStorage.getItem(CACHE_KEY);
+        var raw = localStorage.getItem(CACHE_KEY);
         if (raw) {
-          const p = JSON.parse(raw);
+          var p = JSON.parse(raw);
           if (p && Array.isArray(p.themes) && p.records) return p;
         }
       } catch (e) {}
@@ -627,52 +651,46 @@
       } catch (e) {}
     }
 
-    let state = loadCache();
-    let selectedDate = Object.keys(state.records).sort().pop() || null;
-    let focusedThemeId = null;
-    let modalSelectedThemes = new Set();
-    let isSaving = false;
+    var state = loadCache();
+    var selectedDate = Object.keys(state.records).sort().pop() || null;
+    var focusedThemeId = null;
+    var modalSelectedThemes = new Set();
+    var isSaving = false;
 
     function setSyncStatus(cls, text) {
-      const el = document.getElementById("syncStatus");
+      var el = document.getElementById("syncStatus");
       el.className = "sync-badge " + cls;
       el.textContent = text;
     }
 
     function showAlert(msg) {
-      const el = document.getElementById("alertBanner");
+      var el = document.getElementById("alertBanner");
       if (!msg) {
         el.classList.remove("visible");
-        el.innerHTML = "";
+        el.textContent = "";
         return;
       }
-      el.innerHTML = msg;
+      el.textContent = msg;
       el.classList.add("visible");
     }
 
-    function esc(s) {
-      return String(s || "")
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """);
+    function pad2(n) {
+      return n < 10 ? "0" + n : String(n);
     }
 
     function getTodayStr() {
-      const d = new Date();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
+      var d = new Date();
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
     }
 
     function fmtDate(ds) {
-      const p = ds.split("-").map(Number);
-      const dt = new Date(p[0], p[1] - 1, p[2]);
-      const dows = ["일", "월", "화", "수", "목", "금", "토"];
-      const mm = String(p[1]).padStart(2, "0");
-      const dd = String(p[2]).padStart(2, "0");
-      return { mmdd: `${mm}/${dd}`, dow: dows[dt.getDay()] };
+      var p = ds.split("-").map(Number);
+      var dt = new Date(p[0], p[1] - 1, p[2]);
+      var dows = ["일", "월", "화", "수", "목", "금", "토"];
+      return {
+        mmdd: pad2(p[1]) + "/" + pad2(p[2]),
+        dow: dows[dt.getDay()]
+      };
     }
 
     async function saveToCloud() {
@@ -680,9 +698,9 @@
       state.updatedAt = Date.now();
       saveCache();
       renderAll();
-      setSyncStatus("", "🟡 저장 중...");
+      setSyncStatus("", "\uD83D\uDFE1 저장 중...");
       try {
-        const bodyData = {
+        var bodyData = {
           fields: {
             payload: {
               stringValue: JSON.stringify({
@@ -693,20 +711,21 @@
             updatedAt: { integerValue: String(state.updatedAt) }
           }
         };
-        const res = await fetch(DOC_URL, {
+        var res = await fetch(DOC_URL, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(bodyData)
         });
         if (!res.ok) {
-          const j = await res.json().catch(() => ({}));
-          throw new Error((j.error && j.error.message) || `HTTP ${res.status}`);
+          var j = await res.json().catch(function() { return {}; });
+          var m = (j.error && j.error.message) || ("HTTP " + res.status);
+          throw new Error(m);
         }
         showAlert(null);
-        setSyncStatus("ok", "🟢 실시간 동기화");
+        setSyncStatus("ok", "\uD83D\uDFE2 실시간 동기화");
       } catch (err) {
-        setSyncStatus("err", "🔴 클라우드 오류");
-        showAlert(`⚠️ <b>Firebase 저장 오류:</b> ${esc(err.message)}`);
+        setSyncStatus("err", "\uD83D\uDD34 클라우드 오류");
+        showAlert("Firebase 저장 오류: " + err.message);
       } finally {
         isSaving = false;
       }
@@ -714,57 +733,58 @@
 
     async function syncFromCloud(isInitial) {
       if (isSaving) return;
-      const m1 = document.getElementById("recordModal").classList.contains("open");
-      const m2 = document.getElementById("themesModal").classList.contains("open");
+      var m1 = document.getElementById("recordModal").classList.contains("open");
+      var m2 = document.getElementById("themesModal").classList.contains("open");
       if (!isInitial && (m1 || m2)) return;
 
       try {
-        const res = await fetch(DOC_URL, { cache: "no-store" });
+        var res = await fetch(DOC_URL, { cache: "no-store" });
         if (res.status === 404) {
           await saveToCloud();
           return;
         }
         if (!res.ok) {
-          const j = await res.json().catch(() => ({}));
-          throw new Error((j.error && j.error.message) || `HTTP ${res.status}`);
+          var j = await res.json().catch(function() { return {}; });
+          var m = (j.error && j.error.message) || ("HTTP " + res.status);
+          throw new Error(m);
         }
-        const data = await res.json();
-        const f = data.fields || {};
-        const remoteTs = Number((f.updatedAt && f.updatedAt.integerValue) || 0);
-        const raw = f.payload && f.payload.stringValue;
+        var data = await res.json();
+        var f = data.fields || {};
+        var remoteTs = Number((f.updatedAt && f.updatedAt.integerValue) || 0);
+        var raw = f.payload && f.payload.stringValue;
         if (raw && (isInitial || remoteTs > (state.updatedAt || 0))) {
-          const parsed = JSON.parse(raw);
+          var parsed = JSON.parse(raw);
           if (Array.isArray(parsed.themes) && parsed.themes.length) {
             state.themes = parsed.themes;
           }
           state.records = parsed.records || {};
           state.updatedAt = remoteTs;
           saveCache();
-          const dates = Object.keys(state.records).sort();
+          var dates = Object.keys(state.records).sort();
           if (!selectedDate || !state.records[selectedDate]) {
             selectedDate = dates.length ? dates[dates.length - 1] : null;
           }
           renderAll();
         }
         showAlert(null);
-        setSyncStatus("ok", "🟢 실시간 동기화");
+        setSyncStatus("ok", "\uD83D\uDFE2 실시간 동기화");
       } catch (err) {
         if (isInitial) {
-          setSyncStatus("err", "🔴 연결 오류");
-          showAlert(`⚠️ <b>Firebase 연결 오류:</b> ${esc(err.message)}`);
+          setSyncStatus("err", "\uD83D\uDD34 연결 오류");
+          showAlert("Firebase 연결 오류: " + err.message);
         }
       }
     }
 
     function computeReignitions(dates) {
-      const map = {};
-      state.themes.forEach(theme => {
-        let lastIdx = -1;
-        dates.forEach((d, idx) => {
-          const list = (state.records[d] && state.records[d].themes) || [];
-          if (list.includes(theme.id)) {
+      var map = {};
+      state.themes.forEach(function(theme) {
+        var lastIdx = -1;
+        dates.forEach(function(d, idx) {
+          var list = (state.records[d] && state.records[d].themes) || [];
+          if (list.indexOf(theme.id) !== -1) {
             if (lastIdx !== -1 && (idx - lastIdx - 1) >= 3) {
-              map[`${theme.id}_${d}`] = idx - lastIdx - 1;
+              map[theme.id + "_" + d] = idx - lastIdx - 1;
             }
             lastIdx = idx;
           }
@@ -774,193 +794,220 @@
     }
 
     function renderAll() {
-      const dates = Object.keys(state.records).sort();
-      const reigniteMap = computeReignitions(dates);
+      var dates = Object.keys(state.records).sort();
+      var reigniteMap = computeReignitions(dates);
       renderThemeBanner(dates);
       renderHeatmap(dates, reigniteMap);
       renderDetail(reigniteMap);
     }
 
     function renderThemeBanner(dates) {
-      const banner = document.getElementById("themeStatsBanner");
-      const textEl = document.getElementById("themeStatsText");
+      var banner = document.getElementById("themeStatsBanner");
+      var textEl = document.getElementById("themeStatsText");
       if (!focusedThemeId) {
         banner.classList.remove("visible");
         return;
       }
-      const theme = state.themes.find(t => t.id === focusedThemeId);
+      var theme = state.themes.find(function(t) { return t.id === focusedThemeId; });
       if (!theme) {
         focusedThemeId = null;
         banner.classList.remove("visible");
         return;
       }
-      const idxs = [];
-      dates.forEach((d, i) => {
-        const list = (state.records[d] && state.records[d].themes) || [];
-        if (list.includes(theme.id)) idxs.push(i);
+      var idxs = [];
+      dates.forEach(function(d, i) {
+        var list = (state.records[d] && state.records[d].themes) || [];
+        if (list.indexOf(theme.id) !== -1) idxs.push(i);
       });
-      const lastDate = idxs.length ? dates[idxs[idxs.length - 1]] : "없음";
-      const restDays = idxs.length ? (dates.length - 1 - idxs[idxs.length - 1]) : "-";
-      textEl.innerHTML = `
-        <strong style="color:${theme.color}">● ${esc(theme.name)}</strong>
-        집중 분석 — 총 <b>${idxs.length}회</b> 주도 ·
-        최근 주도일: <b>${lastDate}</b> · 휴식 경과: <b>${restDays}거래일</b>
-      `;
+      var lastDate = idxs.length ? dates[idxs[idxs.length - 1]] : "없음";
+      var restDays = idxs.length ? (dates.length - 1 - idxs[idxs.length - 1]) : "-";
+
+      textEl.textContent = "";
+      textEl.appendChild(h("strong", {
+        style: "color:" + theme.color,
+        text: "\u25CF " + theme.name
+      }));
+      textEl.appendChild(document.createTextNode(
+        " 집중 분석 — 총 " + idxs.length + "회 주도 · 최근 주도일: " +
+        lastDate + " · 휴식 경과: " + restDays + "거래일"
+      ));
       banner.classList.add("visible");
     }
 
     function renderHeatmap(dates, reigniteMap) {
-      const container = document.getElementById("heatmapContainer");
+      var container = document.getElementById("heatmapContainer");
+      container.textContent = "";
+
       if (dates.length === 0) {
-        container.innerHTML = `
-          <div class="empty-state">
-            아직 기록된 날짜가 없습니다.<br/>
-            우측 하단 <b>+ 테마 기록</b> 버튼을 눌러 첫 거래일을 기록해 보세요!
-          </div>`;
+        container.appendChild(h("div", {
+          className: "empty-state",
+          text: "아직 기록된 날짜가 없습니다. 우측 하단 + 테마 기록 버튼을 눌러 첫 거래일을 기록해 보세요!"
+        }));
         return;
       }
 
-      const thCols = dates.map(d => {
-        const f = fmtDate(d);
-        const sel = d === selectedDate ? "selected" : "";
-        return `
-          <th class="date-th ${sel}" data-date="${d}">
-            <span class="date-mmdd">${f.mmdd}</span>
-            <span class="date-dow">(${f.dow})</span>
-          </th>`;
-      }).join("");
-
-      const rowsHtml = state.themes.map(theme => {
-        const dimmed = focusedThemeId && focusedThemeId !== theme.id ? "dimmed" : "";
-        const hl = focusedThemeId === theme.id ? "highlighted" : "";
-        const latestDate = dates[dates.length - 1];
-        const latestGap = reigniteMap[`${theme.id}_${latestDate}`];
-        const pill = latestGap ? `<span class="reignite-pill">⚡${latestGap}일만</span>` : "";
-
-        const cells = dates.map(d => {
-          const list = (state.records[d] && state.records[d].themes) || [];
-          const isActive = list.includes(theme.id);
-          const gap = reigniteMap[`${theme.id}_${d}`];
-          const selCol = d === selectedDate ? "selected-col" : "";
-          const style = isActive ? `background:${theme.color};` : "";
-          const bolt = gap ? `<span>⚡</span>` : "";
-          return `
-            <td>
-              <div class="cell-btn ${isActive ? "active" : ""} ${selCol}"
-                   data-date="${d}" style="${style}">${bolt}</div>
-            </td>`;
-        }).join("");
-
-        return `
-          <tr class="theme-row ${dimmed} ${hl}" data-theme-id="${theme.id}">
-            <td class="sticky-col">
-              <div class="theme-label-wrap">
-                <div class="theme-name-group">
-                  <span class="theme-color-dot" style="background:${theme.color}"></span>
-                  <span class="theme-name">${esc(theme.name)}</span>
-                </div>
-                ${pill}
-              </div>
-            </td>
-            ${cells}
-          </tr>`;
-      }).join("");
-
-      container.innerHTML = `
-        <table class="heatmap-table">
-          <thead>
-            <tr>
-              <th class="sticky-col">테마 \\ 거래일</th>
-              ${thCols}
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>`;
-
-      container.querySelectorAll(".date-th, .cell-btn").forEach(el => {
-        el.addEventListener("click", e => {
-          e.stopPropagation();
-          selectedDate = el.dataset.date;
-          renderAll();
-        });
+      var headerCells = [h("th", { className: "sticky-col", text: "테마 / 거래일" })];
+      dates.forEach(function(d) {
+        var f = fmtDate(d);
+        var cls = "date-th" + (d === selectedDate ? " selected" : "");
+        headerCells.push(h("th", {
+          className: cls,
+          onClick: function() {
+            selectedDate = d;
+            renderAll();
+          }
+        }, [
+          h("span", { className: "date-mmdd", text: f.mmdd }),
+          h("span", { className: "date-dow", text: "(" + f.dow + ")" })
+        ]));
       });
 
-      container.querySelectorAll(".theme-row td.sticky-col").forEach(el => {
-        el.addEventListener("click", () => {
-          const tid = el.parentElement.dataset.themeId;
-          focusedThemeId = focusedThemeId === tid ? null : tid;
-          renderAll();
+      var bodyRows = state.themes.map(function(theme) {
+        var rowCls = "theme-row";
+        if (focusedThemeId && focusedThemeId !== theme.id) rowCls += " dimmed";
+        if (focusedThemeId === theme.id) rowCls += " highlighted";
+
+        var latestDate = dates[dates.length - 1];
+        var latestGap = reigniteMap[theme.id + "_" + latestDate];
+
+        var labelChildren = [
+          h("div", { className: "theme-name-group" }, [
+            h("span", {
+              className: "theme-color-dot",
+              style: "background:" + theme.color
+            }),
+            h("span", { className: "theme-name", text: theme.name })
+          ])
+        ];
+        if (latestGap) {
+          labelChildren.push(h("span", {
+            className: "reignite-pill",
+            text: "\u26A1" + latestGap + "일만"
+          }));
+        }
+
+        var rowCells = [
+          h("td", {
+            className: "sticky-col",
+            onClick: function() {
+              focusedThemeId = focusedThemeId === theme.id ? null : theme.id;
+              renderAll();
+            }
+          }, [h("div", { className: "theme-label-wrap" }, labelChildren)])
+        ];
+
+        dates.forEach(function(d) {
+          var list = (state.records[d] && state.records[d].themes) || [];
+          var isActive = list.indexOf(theme.id) !== -1;
+          var gap = reigniteMap[theme.id + "_" + d];
+          var cellCls = "cell-btn";
+          if (isActive) cellCls += " active";
+          if (d === selectedDate) cellCls += " selected-col";
+
+          rowCells.push(h("td", null, [
+            h("div", {
+              className: cellCls,
+              style: isActive ? "background:" + theme.color : "",
+              text: gap ? "\u26A1" : "",
+              onClick: function(e) {
+                e.stopPropagation();
+                selectedDate = d;
+                renderAll();
+              }
+            })
+          ]));
         });
+
+        return h("tr", { className: rowCls }, rowCells);
       });
 
-      const sb = document.getElementById("heatmapScroll");
+      var table = h("table", { className: "heatmap-table" }, [
+        h("thead", null, [h("tr", null, headerCells)]),
+        h("tbody", null, bodyRows)
+      ]);
+      container.appendChild(table);
+
+      var sb = document.getElementById("heatmapScroll");
       sb.scrollLeft = sb.scrollWidth;
     }
 
     function renderDetail(reigniteMap) {
-      const card = document.getElementById("detailCard");
+      var card = document.getElementById("detailCard");
+      card.textContent = "";
+
       if (!selectedDate || !state.records[selectedDate]) {
-        card.innerHTML = `
-          <div class="empty-state">상단 표에서 날짜를 누르면 상세 내용이 보입니다.</div>`;
+        card.appendChild(h("div", {
+          className: "empty-state",
+          text: "상단 표에서 날짜를 누르면 상세 내용이 보입니다."
+        }));
         return;
       }
 
-      const rec = state.records[selectedDate];
-      const f = fmtDate(selectedDate);
-      const badges = (rec.themes || []).map(tid => {
-        const t = state.themes.find(item => item.id === tid);
-        if (!t) return "";
-        const gap = reigniteMap[`${tid}_${selectedDate}`];
-        const gapTxt = gap ? ` ⚡${gap}일만에 재점화` : "";
-        return `
-          <span class="theme-badge" style="background:${t.color}">
-            ${esc(t.name)}${gapTxt}
-          </span>`;
-      }).join("");
+      var rec = state.records[selectedDate];
+      var f = fmtDate(selectedDate);
 
-      const leadersTxt = rec.leaders
-        ? esc(rec.leaders)
-        : `<span style="color:#64748b">기록 없음</span>`;
-      const noteTxt = rec.note
-        ? esc(rec.note)
-        : `<span style="color:#64748b">기록 없음</span>`;
+      var header = h("div", { className: "detail-header" }, [
+        h("div", {
+          className: "detail-date-title",
+          text: selectedDate + " (" + f.dow + ") 시장 주도 테마"
+        }),
+        h("div", { style: "display:flex; gap:6px;" }, [
+          h("button", {
+            type: "button",
+            text: "수정",
+            onClick: function() { openRecordModal(selectedDate); }
+          }),
+          h("button", {
+            type: "button",
+            className: "danger",
+            text: "삭제",
+            onClick: async function() {
+              if (!confirm(selectedDate + " 기록을 삭제할까요?")) return;
+              delete state.records[selectedDate];
+              var left = Object.keys(state.records).sort();
+              selectedDate = left.length ? left[left.length - 1] : null;
+              await saveToCloud();
+            }
+          })
+        ])
+      ]);
 
-      card.innerHTML = `
-        <div class="detail-header">
-          <div class="detail-date-title">📅 ${selectedDate} (${f.dow}) 시장 주도 테마</div>
-          <div style="display:flex; gap:6px;">
-            <button type="button" id="editDateBtn">수정</button>
-            <button type="button" class="danger" id="delDateBtn">삭제</button>
-          </div>
-        </div>
-        <div class="active-badges">${badges}</div>
-        <div class="detail-meta">
-          <div class="meta-row">
-            <span class="meta-label">대장주</span>
-            <span>${leadersTxt}</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">재료메모</span>
-            <span>${noteTxt}</span>
-          </div>
-        </div>`;
-
-      document.getElementById("editDateBtn").addEventListener("click", () => {
-        openRecordModal(selectedDate);
+      var badges = (rec.themes || []).map(function(tid) {
+        var t = state.themes.find(function(item) { return item.id === tid; });
+        if (!t) return null;
+        var gap = reigniteMap[tid + "_" + selectedDate];
+        var label = t.name + (gap ? " \u26A1" + gap + "일만에 재점화" : "");
+        return h("span", {
+          className: "theme-badge",
+          style: "background:" + t.color,
+          text: label
+        });
       });
-      document.getElementById("delDateBtn").addEventListener("click", async () => {
-        if (!confirm(`${selectedDate} 기록을 삭제할까요?`)) return;
-        delete state.records[selectedDate];
-        const left = Object.keys(state.records).sort();
-        selectedDate = left.length ? left[left.length - 1] : null;
-        await saveToCloud();
-      });
+
+      var meta = h("div", { className: "detail-meta" }, [
+        h("div", { className: "meta-row" }, [
+          h("span", { className: "meta-label", text: "대장주" }),
+          rec.leaders
+            ? h("span", { text: rec.leaders })
+            : h("span", { className: "muted-txt", text: "기록 없음" })
+        ]),
+        h("div", { className: "meta-row" }, [
+          h("span", { className: "meta-label", text: "재료메모" }),
+          rec.note
+            ? h("span", { text: rec.note })
+            : h("span", { className: "muted-txt", text: "기록 없음" })
+        ])
+      ]);
+
+      card.appendChild(header);
+      card.appendChild(h("div", { className: "active-badges" }, badges));
+      card.appendChild(meta);
     }
 
     function openRecordModal(ds) {
-      const target = ds || getTodayStr();
+      var target = ds || getTodayStr();
       document.getElementById("recordDate").value = target;
-      const ex = state.records[target];
+      var ex = state.records[target];
       modalSelectedThemes = new Set(ex ? ex.themes : []);
       document.getElementById("recordLeaders").value = ex ? (ex.leaders || "") : "";
       document.getElementById("recordNote").value = ex ? (ex.note || "") : "";
@@ -970,69 +1017,69 @@
     }
 
     function renderModalChips() {
-      const grid = document.getElementById("modalThemeChips");
-      grid.innerHTML = state.themes.map(t => {
-        const sel = modalSelectedThemes.has(t.id);
-        const bg = sel ? `background:${t.color};` : "";
-        const dot = sel ? "#fff" : t.color;
-        return `
-          <div class="theme-chip ${sel ? "selected" : ""}" data-id="${t.id}" style="${bg}">
-            <span style="width:8px;height:8px;border-radius:50%;background:${dot};"></span>
-            ${esc(t.name)}
-          </div>`;
-      }).join("");
-
-      grid.querySelectorAll(".theme-chip").forEach(chip => {
-        chip.addEventListener("click", () => {
-          const id = chip.dataset.id;
-          if (modalSelectedThemes.has(id)) modalSelectedThemes.delete(id);
-          else modalSelectedThemes.add(id);
-          renderModalChips();
-        });
+      var grid = document.getElementById("modalThemeChips");
+      grid.textContent = "";
+      state.themes.forEach(function(t) {
+        var sel = modalSelectedThemes.has(t.id);
+        var chip = h("div", {
+          className: "theme-chip" + (sel ? " selected" : ""),
+          style: sel ? "background:" + t.color : "",
+          onClick: function() {
+            if (modalSelectedThemes.has(t.id)) modalSelectedThemes.delete(t.id);
+            else modalSelectedThemes.add(t.id);
+            renderModalChips();
+          }
+        }, [
+          h("span", {
+            style: "width:8px;height:8px;border-radius:50%;background:" + (sel ? "#fff" : t.color)
+          }),
+          t.name
+        ]);
+        grid.appendChild(chip);
       });
     }
 
     function addNewTheme(name) {
-      const trimmed = name.trim();
+      var trimmed = name.trim();
       if (!trimmed) return null;
-      const ex = state.themes.find(t => t.name === trimmed);
+      var ex = state.themes.find(function(t) { return t.name === trimmed; });
       if (ex) return ex.id;
-      const color = PALETTE[state.themes.length % PALETTE.length];
-      const newTheme = { id: "t_" + Date.now(), name: trimmed, color };
+      var color = PALETTE[state.themes.length % PALETTE.length];
+      var newTheme = { id: "t_" + Date.now(), name: trimmed, color: color };
       state.themes.push(newTheme);
       return newTheme.id;
     }
 
-    document.getElementById("syncStatus").addEventListener("click", () => {
+    document.getElementById("syncStatus").addEventListener("click", function() {
       syncFromCloud(true);
     });
-    document.getElementById("openRecordBtn").addEventListener("click", () => {
+    document.getElementById("openRecordBtn").addEventListener("click", function() {
       openRecordModal(null);
     });
-    document.getElementById("closeRecordModal").addEventListener("click", () => {
+    document.getElementById("closeRecordModal").addEventListener("click", function() {
       document.getElementById("recordModal").classList.remove("open");
     });
-    document.getElementById("cancelRecordBtn").addEventListener("click", () => {
+    document.getElementById("cancelRecordBtn").addEventListener("click", function() {
       document.getElementById("recordModal").classList.remove("open");
     });
-    document.getElementById("recordDate").addEventListener("change", e => {
-      const ex = state.records[e.target.value];
+    document.getElementById("recordDate").addEventListener("change", function(e) {
+      var ex = state.records[e.target.value];
       modalSelectedThemes = new Set(ex ? ex.themes : []);
       document.getElementById("recordLeaders").value = ex ? (ex.leaders || "") : "";
       document.getElementById("recordNote").value = ex ? (ex.note || "") : "";
       renderModalChips();
     });
-    document.getElementById("quickAddThemeBtn").addEventListener("click", () => {
-      const inp = document.getElementById("quickNewThemeInput");
-      const id = addNewTheme(inp.value);
+    document.getElementById("quickAddThemeBtn").addEventListener("click", function() {
+      var inp = document.getElementById("quickNewThemeInput");
+      var id = addNewTheme(inp.value);
       if (id) {
         modalSelectedThemes.add(id);
         inp.value = "";
         renderModalChips();
       }
     });
-    document.getElementById("saveRecordBtn").addEventListener("click", async () => {
-      const dv = document.getElementById("recordDate").value;
+    document.getElementById("saveRecordBtn").addEventListener("click", async function() {
+      var dv = document.getElementById("recordDate").value;
       if (!dv) {
         alert("날짜를 선택해 주세요.");
         return;
@@ -1052,62 +1099,70 @@
     });
 
     function renderManageList() {
-      const list = document.getElementById("manageThemesList");
-      list.innerHTML = state.themes.map(t => `
-        <div class="theme-manage-item">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="width:11px;height:11px;border-radius:50%;background:${t.color};"></span>
-            <span style="font-weight:600; font-size:0.9rem;">${esc(t.name)}</span>
-          </div>
-          <button type="button" class="danger" data-del="${t.id}">삭제</button>
-        </div>`).join("");
-
-      list.querySelectorAll("button[data-del]").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          if (state.themes.length <= 1) {
-            alert("최소 1개의 테마는 남아있어야 합니다.");
-            return;
-          }
-          const did = btn.dataset.del;
-          state.themes = state.themes.filter(t => t.id !== did);
-          Object.keys(state.records).forEach(d => {
-            const arr = (state.records[d] && state.records[d].themes) || [];
-            state.records[d].themes = arr.filter(id => id !== did);
-          });
-          if (focusedThemeId === did) focusedThemeId = null;
-          renderManageList();
-          await saveToCloud();
-        });
+      var list = document.getElementById("manageThemesList");
+      list.textContent = "";
+      state.themes.forEach(function(t) {
+        var item = h("div", { className: "theme-manage-item" }, [
+          h("div", { style: "display:flex; align-items:center; gap:8px;" }, [
+            h("span", {
+              style: "width:11px;height:11px;border-radius:50%;background:" + t.color
+            }),
+            h("span", {
+              style: "font-weight:600; font-size:0.9rem;",
+              text: t.name
+            })
+          ]),
+          h("button", {
+            type: "button",
+            className: "danger",
+            text: "삭제",
+            onClick: async function() {
+              if (state.themes.length <= 1) {
+                alert("최소 1개의 테마는 남아있어야 합니다.");
+                return;
+              }
+              state.themes = state.themes.filter(function(x) { return x.id !== t.id; });
+              Object.keys(state.records).forEach(function(d) {
+                var arr = (state.records[d] && state.records[d].themes) || [];
+                state.records[d].themes = arr.filter(function(id) { return id !== t.id; });
+              });
+              if (focusedThemeId === t.id) focusedThemeId = null;
+              renderManageList();
+              await saveToCloud();
+            }
+          })
+        ]);
+        list.appendChild(item);
       });
     }
 
-    document.getElementById("openThemesBtn").addEventListener("click", () => {
+    document.getElementById("openThemesBtn").addEventListener("click", function() {
       renderManageList();
       document.getElementById("themesModal").classList.add("open");
     });
-    document.getElementById("closeThemesModal").addEventListener("click", () => {
+    document.getElementById("closeThemesModal").addEventListener("click", function() {
       document.getElementById("themesModal").classList.remove("open");
     });
-    document.getElementById("manageAddThemeBtn").addEventListener("click", async () => {
-      const inp = document.getElementById("manageNewThemeInput");
+    document.getElementById("manageAddThemeBtn").addEventListener("click", async function() {
+      var inp = document.getElementById("manageNewThemeInput");
       if (addNewTheme(inp.value)) {
         inp.value = "";
         renderManageList();
         await saveToCloud();
       }
     });
-    document.getElementById("clearFilterBtn").addEventListener("click", () => {
+    document.getElementById("clearFilterBtn").addEventListener("click", function() {
       focusedThemeId = null;
       renderAll();
     });
-    document.getElementById("loadSampleBtn").addEventListener("click", async () => {
+    document.getElementById("loadSampleBtn").addEventListener("click", async function() {
       if (!confirm("순환매 예시 데이터를 불러올까요?")) return;
       state.themes = DEFAULT_THEMES.slice();
       state.records = Object.assign({}, state.records, buildSampleRecords());
       selectedDate = "2026-12-09";
       await saveToCloud();
     });
-    document.getElementById("clearAllBtn").addEventListener("click", async () => {
+    document.getElementById("clearAllBtn").addEventListener("click", async function() {
       if (!confirm("기록된 모든 날짜 데이터를 지우고 빈 상태로 시작할까요?")) return;
       state.records = {};
       selectedDate = null;
@@ -1116,10 +1171,10 @@
 
     renderAll();
     syncFromCloud(true);
-    setInterval(() => {
+    setInterval(function() {
       if (document.visibilityState === "visible") syncFromCloud(false);
     }, 5000);
-    window.addEventListener("focus", () => syncFromCloud(false));
+    window.addEventListener("focus", function() { syncFromCloud(false); });
   </script>
 </body>
 </html>
