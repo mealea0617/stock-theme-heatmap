@@ -16,8 +16,6 @@
       --text: #f1f5f9;
       --text-muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-glow: rgba(56, 189, 248, 0.25);
-      --reignite: #f59e0b;
     }
 
     * {
@@ -34,7 +32,6 @@
       padding-bottom: 84px;
     }
 
-    /* 상단 헤더 */
     header {
       position: sticky;
       top: 0;
@@ -82,6 +79,12 @@
       background: rgba(16, 185, 129, 0.14);
       color: #34d399;
       border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .sync-badge.warn {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
     }
 
     .sync-badge.err {
@@ -139,7 +142,21 @@
       gap: 16px;
     }
 
-    /* 요약 및 필터 안내 바 */
+    .alert-banner {
+      display: none;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      color: #fde68a;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.83rem;
+      line-height: 1.5;
+    }
+
+    .alert-banner.visible {
+      display: block;
+    }
+
     .info-bar {
       display: flex;
       align-items: center;
@@ -184,7 +201,6 @@
       display: inline-block;
     }
 
-    /* 히트맵 컨테이너 */
     .heatmap-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -349,7 +365,6 @@
       filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
     }
 
-    /* 테마 통계 배너 (테마 클릭 시) */
     .theme-stats-banner {
       display: none;
       background: #162033;
@@ -366,7 +381,6 @@
       display: flex;
     }
 
-    /* 선택 날짜 상세 패널 */
     .detail-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -429,7 +443,6 @@
       flex-shrink: 0;
     }
 
-    /* 플로팅 기록 버튼 */
     .fab {
       position: fixed;
       right: 18px;
@@ -453,7 +466,6 @@
       background: linear-gradient(135deg, #0369a1, #1d4ed8);
     }
 
-    /* 모달 */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -580,7 +592,7 @@
     <div class="header-inner">
       <div class="title-area">
         <h1>📊 테마 순환매 히트맵</h1>
-        <span id="syncStatus" class="sync-badge">🟡 연결 중...</span>
+        <span id="syncStatus" class="sync-badge">🟡 동기화 연결 중...</span>
       </div>
       <div class="header-actions">
         <button id="openThemesBtn" type="button">테마 관리</button>
@@ -591,6 +603,8 @@
   </header>
 
   <main>
+    <div id="alertBanner" class="alert-banner"></div>
+
     <div class="info-bar">
       <div class="legend">
         <span class="legend-item"><span class="dot-on"></span> 주도 테마</span>
@@ -607,7 +621,7 @@
 
     <section class="heatmap-card">
       <div class="heatmap-scroll" id="heatmapScroll">
-        <div id="heatmapContainer" class="empty-state">데이터를 불러오는 중입니다...</div>
+        <div id="heatmapContainer" class="empty-state">화면을 준비하는 중입니다...</div>
       </div>
     </section>
 
@@ -652,7 +666,7 @@
 
       <div style="display: flex; gap: 8px; justify-content: flex-end;">
         <button type="button" id="cancelRecordBtn">취소</button>
-        <button type="button" class="primary" id="saveRecordBtn">저장 및 동기화</button>
+        <button type="button" class="primary" id="saveRecordBtn">저장</button>
       </div>
     </div>
   </div>
@@ -676,7 +690,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-    import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+    import { initializeFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDBnktHZmjpaHGqJ-qEriSE2pgoqMdQIEk",
@@ -687,9 +701,7 @@
       appId: "1:189385698246:web:eeb5ad426aa7e4c150e0c7"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    const docRef = doc(db, "apps", "stock_theme_heatmap");
+    const LOCAL_CACHE_KEY = "stock_theme_heatmap_cache_v1";
 
     const PALETTE = [
       "#0ea5e9", "#f59e0b", "#10b981", "#ef4444",
@@ -722,20 +734,50 @@
       };
     }
 
-    let state = {
-      themes: [...DEFAULT_THEMES],
-      records: {}
-    };
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.themes) && parsed.records) {
+            return parsed;
+          }
+        }
+      } catch (_) {}
+      return {
+        themes: [...DEFAULT_THEMES],
+        records: buildSampleRecords()
+      };
+    }
 
-    let selectedDate = null;
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    let state = loadLocalCache();
+    let selectedDate = Object.keys(state.records).sort().pop() || null;
     let focusedThemeId = null;
     let modalSelectedThemes = new Set();
+    let cloudConnected = false;
 
     const syncStatusEl = document.getElementById("syncStatus");
+    const alertBannerEl = document.getElementById("alertBanner");
 
     function setSyncStatus(type, text) {
       syncStatusEl.className = "sync-badge " + type;
       syncStatusEl.textContent = text;
+    }
+
+    function showAlert(htmlMsg) {
+      if (!htmlMsg) {
+        alertBannerEl.classList.remove("visible");
+        alertBannerEl.innerHTML = "";
+        return;
+      }
+      alertBannerEl.innerHTML = htmlMsg;
+      alertBannerEl.classList.add("visible");
     }
 
     function escapeHtml(str) {
@@ -764,7 +806,31 @@
       };
     }
 
+    // 1. 화면 즉시 렌더링 (연결 대기 중에도 바로 조작 가능)
+    renderAll();
+
+    // 2. Firebase Firestore 초기화 (호환성 옵션 활성화)
+    const app = initializeApp(firebaseConfig);
+    const db = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true
+    });
+    const docRef = doc(db, "apps", "stock_theme_heatmap");
+
+    // 6초 내 응답 없을 시 원인 안내 배너 표시
+    const connectTimer = setTimeout(() => {
+      if (!cloudConnected) {
+        setSyncStatus("warn", "🟠 클라우드 응답 지연");
+        showAlert(
+          "⚠️ <b>Firebase 클라우드 연결이 지연되고 있습니다.</b> (현재 기기 임시 저장 모드로 동작 중)<br/>" +
+          "1) <a href='https://console.firebase.google.com/project/stock-theme-map/firestore' target='_blank' style='color:#38bdf8;'>Firebase Firestore 콘솔</a>에서 <b>Standard 버전 / (default)</b> 데이터베이스가 생성되었는지 확인해 주세요.<br/>" +
+          "2) 상단 <b>규칙(Rules)</b> 탭에서 <code>allow read, write: if true;</code> 입력 후 파란색 <b>게시</b> 버튼을 눌러주세요."
+        );
+      }
+    }, 6000);
+
     async function saveToCloud() {
+      saveLocalCache();
+      renderAll();
       setSyncStatus("", "🟡 저장 중...");
       try {
         await setDoc(docRef, {
@@ -772,28 +838,35 @@
           records: state.records,
           updatedAt: Date.now()
         });
+        cloudConnected = true;
+        clearTimeout(connectTimer);
+        showAlert(null);
         setSyncStatus("ok", "🟢 실시간 동기화");
       } catch (err) {
         console.error(err);
-        setSyncStatus("err", "🔴 저장 실패 (DB 규칙 확인)");
-        alert("저장에 실패했습니다. Firebase Firestore 데이터베이스 생성 및 규칙 게시 여부를 확인해 주세요.");
+        setSyncStatus("err", "🔴 동기화 실패 (" + (err.code || "오류") + ")");
+        showAlert(
+          `⚠️ 클라우드 저장 실패 (오류 코드: <b>${escapeHtml(err.code || err.message)}</b>)<br/>` +
+          `Firebase 콘솔 → Firestore Database → <b>규칙(Rules)</b> 탭에서 <code>allow read, write: if true;</code> 수정 후 <b>게시</b>를 눌러주세요.`
+        );
       }
     }
 
-    // 실시간 구독
     onSnapshot(docRef, async (snap) => {
+      cloudConnected = true;
+      clearTimeout(connectTimer);
+      showAlert(null);
       setSyncStatus("ok", "🟢 실시간 동기화");
+
       if (!snap.exists()) {
-        state = {
-          themes: [...DEFAULT_THEMES],
-          records: buildSampleRecords()
-        };
         await saveToCloud();
         return;
       }
+
       const data = snap.data();
       state.themes = Array.isArray(data.themes) && data.themes.length ? data.themes : [...DEFAULT_THEMES];
       state.records = data.records || {};
+      saveLocalCache();
 
       const sortedDates = Object.keys(state.records).sort();
       if (!selectedDate || !state.records[selectedDate]) {
@@ -801,17 +874,18 @@
       }
       renderAll();
     }, (error) => {
+      clearTimeout(connectTimer);
       console.error(error);
-      setSyncStatus("err", "🔴 DB 연결 필요");
-      document.getElementById("heatmapContainer").innerHTML = `
-        <div class="empty-state">
-          Firebase Firestore 데이터베이스 연결 대기 중입니다.<br/>
-          Firebase 콘솔에서 <b>Firestore Database 만들기</b>를 완료한 뒤 새로고침해 주세요.
-        </div>`;
+      const code = error.code || "unknown";
+      setSyncStatus("err", "🔴 DB 오류 (" + code + ")");
+      showAlert(
+        `⚠️ <b>Firebase 연결 오류 (${escapeHtml(code)})</b><br/>` +
+        `• <code>permission-denied</code>인 경우: Firestore <b>규칙(Rules)</b> 탭에서 <code>allow read, write: if true;</code> 로 바꾼 뒤 <b>게시</b>를 눌러주세요.<br/>` +
+        `• 그 외의 경우: Firestore Database가 <b>Standard 버전 / (default)</b>로 생성되었는지 확인해 주세요.`
+      );
     });
 
     function computeReignitions(sortedDates) {
-      // map: `${themeId}_${dateStr}` -> gapDays (if gap >= 3)
       const map = {};
       state.themes.forEach(theme => {
         let lastActiveIdx = -1;
@@ -925,7 +999,6 @@
       html += `</tbody></table>`;
       container.innerHTML = html;
 
-      // 이벤트 바인딩
       container.querySelectorAll(".date-th, .cell-btn").forEach(el => {
         el.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -942,7 +1015,6 @@
         });
       });
 
-      // 최신 날짜(오른쪽 끝)로 자동 스크롤
       const scrollBox = document.getElementById("heatmapScroll");
       scrollBox.scrollLeft = scrollBox.scrollWidth;
     }
@@ -1001,7 +1073,6 @@
       });
     }
 
-    // 기록 모달 열기
     function openRecordModal(dateStr = null) {
       const targetDate = dateStr || getTodayStr();
       document.getElementById("recordDate").value = targetDate;
@@ -1048,7 +1119,6 @@
       return newTheme.id;
     }
 
-    // 이벤트 리스너 연결
     document.getElementById("openRecordBtn").addEventListener("click", () => openRecordModal());
     document.getElementById("closeRecordModal").addEventListener("click", () => document.getElementById("recordModal").classList.remove("open"));
     document.getElementById("cancelRecordBtn").addEventListener("click", () => document.getElementById("recordModal").classList.remove("open"));
@@ -1091,7 +1161,6 @@
       await saveToCloud();
     });
 
-    // 테마 관리 모달
     function renderManageThemesList() {
       const list = document.getElementById("manageThemesList");
       list.innerHTML = state.themes.map(t => `
